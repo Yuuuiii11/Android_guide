@@ -66,21 +66,31 @@ class AuthRepository(
         }
     }
 
-    /** 个人中心编辑资料：更新昵称，成功后同步本地登录态 */
+    /** 个人中心编辑资料：更新昵称，成功后同步本地登录态。
+     *  真实后端可能暂未实现 PUT /api/v1/auth/me（返回 404/405），
+     *  这时降级为仅更新本地 Session，不报错，页面昵称即时刷新。 */
     suspend fun updateProfile(nickname: String): ApiResult<SessionUser> {
-        val result = apiCall { api.updateProfile(UpdateProfileRequest(nickname.trim())) }
-        return when (result) {
-            is ApiResult.Failure -> {
-                if (result.error.unauthorized) sessionManager.onUnauthorized()
-                result
-            }
+        val trimmed = nickname.trim()
+        val current = sessionManager.session.value
+            ?: return ApiResult.Failure(ApiError(-1, "登录状态已失效，请重新登录"))
 
+        val result = apiCall { api.updateProfile(UpdateProfileRequest(trimmed)) }
+        return when (result) {
             is ApiResult.Success -> {
-                val current = sessionManager.session.value
-                    ?: return ApiResult.Failure(ApiError(-1, "登录状态已失效，请重新登录"))
                 val user = result.data.toSessionUser(current.user.username)
                 sessionManager.save(current.copy(user = user))
                 ApiResult.Success(user)
+            }
+
+            is ApiResult.Failure -> {
+                if (result.error.unauthorized) sessionManager.onUnauthorized()
+                // 后端尚未实现该接口（或方法不允许）：降级为仅本地更新，不阻塞用户
+                if (result.error.code in listOf(404, 405)) {
+                    val degraded = current.user.copy(nickname = trimmed)
+                    sessionManager.save(current.copy(user = degraded))
+                    return ApiResult.Success(degraded)
+                }
+                result
             }
         }
     }
