@@ -27,6 +27,10 @@ data class LoginData(
 @Serializable
 data class RegisterData(val id: JsonElement? = null)
 
+/** 个人中心编辑资料：当前仅昵称可改，用户名/角色由后端约束不可修改 */
+@Serializable
+data class UpdateProfileRequest(val nickname: String)
+
 @Serializable
 data class ChatStopRequest(val sessionId: String, val reason: String = "user_cancel")
 

@@ -9,6 +9,7 @@ import com.example.scenicguide.core.session.SessionUser
 import com.example.scenicguide.data.model.LoginRequest
 import com.example.scenicguide.data.model.RegisterData
 import com.example.scenicguide.data.model.RegisterRequest
+import com.example.scenicguide.data.model.UpdateProfileRequest
 import com.example.scenicguide.data.model.toSessionUser
 import com.example.scenicguide.data.remote.AuthApi
 
@@ -62,6 +63,25 @@ class AuthRepository(
         val result = apiCall { api.me() }
         if (result is ApiResult.Failure && result.error.unauthorized) {
             sessionManager.onUnauthorized()
+        }
+    }
+
+    /** 个人中心编辑资料：更新昵称，成功后同步本地登录态 */
+    suspend fun updateProfile(nickname: String): ApiResult<SessionUser> {
+        val result = apiCall { api.updateProfile(UpdateProfileRequest(nickname.trim())) }
+        return when (result) {
+            is ApiResult.Failure -> {
+                if (result.error.unauthorized) sessionManager.onUnauthorized()
+                result
+            }
+
+            is ApiResult.Success -> {
+                val current = sessionManager.session.value
+                    ?: return ApiResult.Failure(ApiError(-1, "登录状态已失效，请重新登录"))
+                val user = result.data.toSessionUser(current.user.username)
+                sessionManager.save(current.copy(user = user))
+                ApiResult.Success(user)
+            }
         }
     }
 

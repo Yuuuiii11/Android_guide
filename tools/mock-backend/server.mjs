@@ -446,6 +446,18 @@ const server = http.createServer(async (req, res) => {
     return ok(res, { id: user.id, username: user.username, nickname: user.nickname, role: user.role })
   }
 
+  // 个人中心编辑资料：真实后端对应 admin_user.nickname
+  if (path === '/api/v1/auth/me' && method === 'PUT') {
+    const user = currentUser(req)
+    if (!user) return json(res, 401, { code: 40102, message: 'Token 无效或已过期' })
+    const body = await readBody(req)
+    const nickname = typeof body.nickname === 'string' ? body.nickname.trim() : ''
+    if (!nickname) return fail(res, 400, 40001, '昵称不能为空')
+    if (nickname.length > 20) return fail(res, 400, 40001, '昵称不能超过 20 个字符')
+    user.nickname = nickname
+    return ok(res, { id: user.id, username: user.username, nickname: user.nickname, role: user.role })
+  }
+
   if (path === '/api/v1/home' && method === 'GET') {
     // 真实后端 home 路由没有 requireAuth（见 backend/src/routes/home.ts），这里同样不强制登录
     return ok(res, homeData)

@@ -19,6 +19,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,6 +56,12 @@ fun ProfileScreen(
     var profileError by remember { mutableStateOf<String?>(null) }
     var showLogoutDialog by remember { mutableStateOf(false) }
     var loggingOut by remember { mutableStateOf(false) }
+
+    // 编辑资料弹窗状态
+    var showEditDialog by remember { mutableStateOf(false) }
+    var editingNickname by remember { mutableStateOf("") }
+    var savingProfile by remember { mutableStateOf(false) }
+    var editError by remember { mutableStateOf<String?>(null) }
 
     fun refreshProfile() {
         scope.launch {
@@ -123,12 +130,29 @@ fun ProfileScreen(
             }
 
             GuideCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "账号资料",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "账号资料",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            editingNickname = user?.nickname.orEmpty()
+                            editError = null
+                            showEditDialog = true
+                        },
+                        enabled = user != null,
+                        modifier = Modifier.height(48.dp),
+                    ) {
+                        Text("编辑资料")
+                    }
+                }
                 Spacer(modifier = Modifier.height(16.dp))
                 InfoRow(label = "用户名", value = user?.username.orEmpty().ifBlank { "-" })
                 ProfileDivider()
@@ -227,6 +251,80 @@ fun ProfileScreen(
                     .padding(top = 8.dp, bottom = 8.dp),
             )
         }
+    }
+
+    if (showEditDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!savingProfile) showEditDialog = false },
+            title = { Text("编辑资料") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = editingNickname,
+                        onValueChange = {
+                            if (it.length <= 20) {
+                                editingNickname = it
+                                editError = null
+                            }
+                        },
+                        label = { Text("昵称") },
+                        singleLine = true,
+                        enabled = !savingProfile,
+                        isError = editError != null,
+                        supportingText = {
+                            Text(editError ?: "最多 20 个字符，留空时显示用户名")
+                        },
+                    )
+                    Text(
+                        text = "用户名、用户 ID、角色不可修改",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !savingProfile,
+                    onClick = {
+                        val nickname = editingNickname.trim()
+                        if (nickname.isBlank()) {
+                            editError = "昵称不能为空"
+                        } else {
+                            savingProfile = true
+                            editError = null
+                            scope.launch {
+                                val result = container.authRepository.updateProfile(nickname)
+                                savingProfile = false
+                                when (result) {
+                                    is ApiResult.Success -> showEditDialog = false
+                                    is ApiResult.Failure -> editError = result.error.message
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    if (savingProfile) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text("保存")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !savingProfile,
+                    onClick = { showEditDialog = false },
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    Text("取消")
+                }
+            },
+        )
     }
 
     if (showLogoutDialog) {
