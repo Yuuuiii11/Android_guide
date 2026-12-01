@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.scenicguide.BuildConfig
 
 @Composable
 fun GuideCard(
@@ -132,18 +133,26 @@ fun EmptyView(message: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** 后端 image_url 可能是完整 URL，也可能是相对路径（如 /uploads/poi/x.jpg），后者按 BASE_URL 拼接 */
+private fun resolveImageUrl(raw: String?): String? {
+    if (raw.isNullOrBlank()) return null
+    if (raw.startsWith("http://") || raw.startsWith("https://")) return raw
+    return BuildConfig.BASE_URL.trimEnd('/') + "/" + raw.trimStart('/')
+}
+
 @Composable
 fun PoiImage(
     imageUrl: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
+    val resolvedUrl = remember(imageUrl) { resolveImageUrl(imageUrl) }
     var failed by remember(imageUrl) { mutableStateOf(false) }
     Box(
         modifier = modifier.background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center,
     ) {
-        if (imageUrl.isNullOrBlank() || failed) {
+        if (resolvedUrl == null || failed) {
             Icon(
                 imageVector = Icons.Outlined.Place,
                 contentDescription = contentDescription,
@@ -152,7 +161,7 @@ fun PoiImage(
             )
         } else {
             AsyncImage(
-                model = imageUrl,
+                model = resolvedUrl,
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
