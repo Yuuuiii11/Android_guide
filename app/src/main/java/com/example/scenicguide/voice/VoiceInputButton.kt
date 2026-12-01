@@ -2,6 +2,7 @@ package com.example.scenicguide.voice
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.size
@@ -40,26 +41,69 @@ fun VoiceInputButton(
     var recording by remember { mutableStateOf(false) }
     var recognizing by remember { mutableStateOf(false) }
 
+    fun cancelRecording() {
+        recorder.cancel()
+        recording = false
+        VoiceForegroundService.stopRequestListener = null
+        VoiceForegroundService.stop(context)
+    }
+
     fun startRecording() {
         val outputFile = File(context.cacheDir, "voice_${System.currentTimeMillis()}.m4a")
         try {
             recorder.start(outputFile)
             recording = true
+            // 通知栏「停止」直接放弃本次录音，不走识别
+            VoiceForegroundService.stopRequestListener = { cancelRecording() }
             VoiceForegroundService.startForRecording(context)
         } catch (error: Exception) {
             recorder.cancel()
+            recording = false
+            VoiceForegroundService.stopRequestListener = null
             VoiceForegroundService.stop(context)
             onError(error.message ?: "录音启动失败")
         }
     }
 
+    // Android 13+ 需要运行时授权，否则后台录音通知不展示
+    fun notificationPermissionMissing(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        // 拒绝也不阻塞录音，只是退到后台时看不到「正在录音」通知
+        startRecording()
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) {
-            startRecording()
-        } else {
+        if (!granted) {
             onError("需要录音权限才能语音提问")
+        } else if (notificationPermissionMissing()) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            startRecording()
+        }
+    }
+
+    fun startVoiceFlow() {
+        when {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO,
+            ) != PackageManager.PERMISSION_GRANTED ->
+                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+
+            notificationPermissionMissing() ->
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+
+            else -> startRecording()
         }
     }
 
@@ -70,6 +114,7 @@ fun VoiceInputButton(
             null
         }
         recording = false
+        VoiceForegroundService.stopRequestListener = null
         VoiceForegroundService.stop(context)
         if (audioFile == null) {
             onError("没有录到声音，请重新录制")
@@ -92,6 +137,7 @@ fun VoiceInputButton(
     DisposableEffect(context) {
         onDispose {
             recorder.cancel()
+            VoiceForegroundService.stopRequestListener = null
             VoiceForegroundService.stop(context)
         }
     }
@@ -100,15 +146,7 @@ fun VoiceInputButton(
         modifier = modifier,
         enabled = enabled && !recognizing,
         onClick = {
-            when {
-                recording -> stopAndRecognize()
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.RECORD_AUDIO,
-                ) == PackageManager.PERMISSION_GRANTED -> startRecording()
-
-                else -> permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }
+            if (recording) stopAndRecognize() else startVoiceFlow()
         },
     ) {
         when {
