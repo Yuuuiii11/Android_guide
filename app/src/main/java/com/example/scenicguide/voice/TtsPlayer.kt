@@ -45,7 +45,10 @@ class TtsPlayer(
     private var currentFile: File? = null
 
     fun speak(text: String) {
+        // 先按原文断句，再逐段过滤掉英文/数字/特殊符号（保留汉字与中文标点）
         val segments = TtsTextSplitter.split(text)
+            .map(TtsTextSplitter::toSpeakable)
+            .filter(TtsTextSplitter::hasSpeakableContent)
         stop()
         if (segments.isEmpty()) {
             _state.value = TtsPlayerState.Failed("没有可播报的内容")
