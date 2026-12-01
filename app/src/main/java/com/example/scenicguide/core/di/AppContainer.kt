@@ -56,7 +56,7 @@ class AppContainer(context: Context) {
     val poiRepository = PoiRepository(poiApi)
 
     val voiceClient = VoiceClient(okHttpClient, BuildConfig.BASE_URL, voiceApi)
-    val ttsPlayer = TtsPlayer(voiceClient, context.cacheDir)
+    val ttsPlayer = TtsPlayer(context, voiceClient, context.cacheDir)
 
     suspend fun restoreSession() = sessionManager.restore()
 }

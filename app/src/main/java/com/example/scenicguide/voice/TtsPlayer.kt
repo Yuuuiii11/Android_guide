@@ -1,5 +1,6 @@
 package com.example.scenicguide.voice
 
+import android.content.Context
 import android.media.MediaPlayer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -30,9 +31,11 @@ sealed interface TtsPlayerState {
  * 只操作 MediaPlayer 和临时文件，不涉及 UI，方便问答页直接调用。
  */
 class TtsPlayer(
+    context: Context,
     private val client: VoiceClient,
     private val cacheDir: File,
 ) {
+    private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow<TtsPlayerState>(TtsPlayerState.Idle)
     val state: StateFlow<TtsPlayerState> = _state.asStateFlow()
@@ -50,6 +53,9 @@ class TtsPlayer(
         }
 
         job = scope.launch {
+            // 播报期间挂前台服务，退到后台不被系统回收；通知栏「停止」直接中断播报
+            VoiceForegroundService.stopRequestListener = { stop() }
+            VoiceForegroundService.startForPlayback(appContext)
             try {
                 segments.forEachIndexed { index, segment ->
                     _state.value = TtsPlayerState.Synthesizing(index + 1, segments.size)
@@ -71,6 +77,9 @@ class TtsPlayer(
                 currentFile?.delete()
                 currentFile = null
                 _state.value = TtsPlayerState.Failed(error.message ?: "语音播报失败")
+            } finally {
+                VoiceForegroundService.stopRequestListener = null
+                VoiceForegroundService.stop(appContext)
             }
         }
     }
