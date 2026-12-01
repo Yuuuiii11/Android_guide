@@ -54,6 +54,8 @@ import com.example.scenicguide.ui.lostfound.LostFoundPublishScreen
 import com.example.scenicguide.ui.poi.PoiDetailScreen
 import com.example.scenicguide.ui.poi.PoiListScreen
 import com.example.scenicguide.ui.profile.ProfileScreen
+import com.example.scenicguide.ui.routes.RouteDetailScreen
+import com.example.scenicguide.ui.routes.RoutesScreen
 
 object Routes {
     const val LOGIN = "login"
@@ -67,19 +69,22 @@ object Routes {
     const val POI_LIST = "poi_list"
     const val POI_DETAIL = "poi/{poiId}"
     const val LOST_FOUND_EDIT = "lost_found/{itemId}/edit"
+    const val ROUTES = "routes"
+    const val ROUTE_DETAIL = "route/{routeId}"
 
     fun lostFoundDetail(itemId: Int) = "lost_found/$itemId"
     fun lostFoundEdit(itemId: Int) = "lost_found/$itemId/edit"
     fun poiDetail(poiId: Int) = "poi/$poiId"
+    fun routeDetail(routeId: Int) = "route/$routeId"
 }
 
 private data class GuideTab(
-    val route: String?,
+    val route: String,
     val label: String,
     val icon: ImageVector,
 )
 
-private val topLevelRoutes = setOf(Routes.HOME, Routes.CHAT, Routes.POI_LIST, Routes.PROFILE)
+private val topLevelRoutes = setOf(Routes.HOME, Routes.CHAT, Routes.ROUTES, Routes.POI_LIST, Routes.PROFILE)
 
 @Composable
 fun rememberAppContainer(): AppContainer {
@@ -173,6 +178,10 @@ fun AppRoot() {
                                 onOpenPoiDetail = { poiId ->
                                     navController.navigate(Routes.poiDetail(poiId))
                                 },
+                                onOpenRoutes = { navController.navigate(Routes.ROUTES) },
+                                onOpenRouteDetail = { routeId ->
+                                    navController.navigate(Routes.routeDetail(routeId))
+                                },
                             )
                         }
                         composable(Routes.LOST_FOUND) {
@@ -234,6 +243,27 @@ fun AppRoot() {
                                 },
                             )
                         }
+                        composable(Routes.ROUTES) {
+                            RoutesScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenDetail = { routeId ->
+                                    navController.navigate(Routes.routeDetail(routeId))
+                                },
+                            )
+                        }
+                        composable(
+                            route = Routes.ROUTE_DETAIL,
+                            arguments = listOf(navArgument("routeId") { type = NavType.IntType }),
+                        ) { entry ->
+                            val routeId = entry.arguments?.getInt("routeId") ?: 0
+                            RouteDetailScreen(
+                                routeId = routeId,
+                                onBack = { navController.popBackStack() },
+                                onOpenPoiDetail = { poiId ->
+                                    navController.navigate(Routes.poiDetail(poiId))
+                                },
+                            )
+                        }
                         composable(
                             route = Routes.POI_DETAIL,
                             arguments = listOf(navArgument("poiId") { type = NavType.IntType }),
@@ -258,9 +288,6 @@ fun AppRoot() {
                                 }
                             }
                         },
-                        onRoutesUnavailable = {
-                            Toast.makeText(context, "游玩攻略暂未开放", Toast.LENGTH_SHORT).show()
-                        },
                     )
                 }
             }
@@ -272,23 +299,19 @@ fun AppRoot() {
 private fun GuideBottomBar(
     currentRoute: String?,
     onNavigate: (String) -> Unit,
-    onRoutesUnavailable: () -> Unit,
 ) {
     val tabs = listOf(
         GuideTab(Routes.HOME, "首页", Icons.Outlined.Home),
         GuideTab(Routes.CHAT, "AI 导览", Icons.Outlined.Send),
-        GuideTab(null, "游玩攻略", Icons.Outlined.List),
+        GuideTab(Routes.ROUTES, "游玩攻略", Icons.Outlined.List),
         GuideTab(Routes.POI_LIST, "景点", Icons.Outlined.Place),
         GuideTab(Routes.PROFILE, "我的", Icons.Outlined.Person),
     )
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         tabs.forEach { tab ->
-            val route = tab.route
             NavigationBarItem(
-                selected = route != null && currentRoute == route,
-                onClick = {
-                    if (route == null) onRoutesUnavailable() else onNavigate(route)
-                },
+                selected = currentRoute == tab.route,
+                onClick = { onNavigate(tab.route) },
                 icon = { Icon(tab.icon, contentDescription = tab.label) },
                 label = { Text(tab.label) },
             )

@@ -11,11 +11,13 @@ import com.example.scenicguide.data.remote.ChatApi
 import com.example.scenicguide.data.remote.HomeApi
 import com.example.scenicguide.data.remote.LostFoundApi
 import com.example.scenicguide.data.remote.PoiApi
+import com.example.scenicguide.data.remote.RouteApi
 import com.example.scenicguide.data.repository.AuthRepository
 import com.example.scenicguide.data.repository.ChatRepository
 import com.example.scenicguide.data.repository.HomeRepository
 import com.example.scenicguide.data.repository.LostFoundRepository
 import com.example.scenicguide.data.repository.PoiRepository
+import com.example.scenicguide.data.repository.RouteRepository
 import com.example.scenicguide.voice.TtsPlayer
 import com.example.scenicguide.voice.VoiceApi
 import com.example.scenicguide.voice.VoiceClient
@@ -42,6 +44,7 @@ class AppContainer(context: Context) {
     private val voiceApi: VoiceApi = retrofit.create(VoiceApi::class.java)
     private val lostFoundApi: LostFoundApi = retrofit.create(LostFoundApi::class.java)
     private val poiApi: PoiApi = retrofit.create(PoiApi::class.java)
+    private val routeApi: RouteApi = retrofit.create(RouteApi::class.java)
 
     private val sseClient = ChatSseClient(
         baseClient = okHttpClient,
@@ -54,6 +57,7 @@ class AppContainer(context: Context) {
     val chatRepository = ChatRepository(chatApi, sseClient)
     val lostFoundRepository = LostFoundRepository(lostFoundApi)
     val poiRepository = PoiRepository(poiApi)
+    val routeRepository = RouteRepository(routeApi)
 
     val voiceClient = VoiceClient(okHttpClient, BuildConfig.BASE_URL, voiceApi)
     val ttsPlayer = TtsPlayer(voiceClient, context.cacheDir)
