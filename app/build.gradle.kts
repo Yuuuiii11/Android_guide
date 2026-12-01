@@ -16,10 +16,10 @@ android {
         versionName = "0.1.0"
 
         // 默认模拟器直连宿主机后端；真机 / adb reverse 分别覆盖：
-        //   模拟器：http://10.0.2.2:8000/
-        //   真机 ：./gradlew assembleDebug -Pscenic.baseUrl=http://192.168.1.103:8000/
-        //   adb reverse 场景：adb reverse tcp:8000 tcp:8000 + http://127.0.0.1:8000/
-        val baseUrl = (findProperty("scenic.baseUrl") as String?) ?: "http://10.0.2.2:8000/"
+        //   模拟器：http://10.0.2.2:8020/
+        //   真机 ：./gradlew assembleDebug -Pscenic.baseUrl=http://192.168.1.103:8020/
+        //   adb reverse 场景：adb reverse tcp:8020 tcp:8020 + http://127.0.0.1:8020/
+        val baseUrl = (findProperty("scenic.baseUrl") as String?) ?: "http://10.0.2.2:8020/"
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
     }
 

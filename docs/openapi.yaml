@@ -8,7 +8,7 @@ info:
     第八组项目后端接口契约（OpenAPI 3.0.3）。
 
     ## 基础信息
-    - 基础地址：`http://localhost:8000`（本地开发），所有业务接口前缀为 `/api/v1`
+    - 基础地址：`http://localhost:8020`（本地开发），所有业务接口前缀为 `/api/v1`
     - 鉴权：`securitySchemes` 已定义 `bearerAuth`（Bearer JWT），admin 与管理类接口要求携带 `Authorization: Bearer <token>`
     - 字符编码：UTF-8
 
@@ -85,7 +85,7 @@ info:
     7. **文档同步**：本次发布后重新 `redocly build-docs` 与 docx 生成，commit message 带版本号
 
 servers:
-  - url: http://localhost:8000
+  - url: http://localhost:8020
     description: 本地开发环境
 
 security:
