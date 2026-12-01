@@ -49,6 +49,7 @@ import com.example.scenicguide.data.model.HomeContent
 import com.example.scenicguide.data.model.PoiBrief
 import com.example.scenicguide.data.model.QuickEntry
 import com.example.scenicguide.data.model.RouteBrief
+import com.example.scenicguide.data.model.themeDisplayName
 import com.example.scenicguide.ui.components.ErrorView
 import com.example.scenicguide.ui.components.GuideCard
 import com.example.scenicguide.ui.components.GuideTopBar
@@ -72,6 +73,8 @@ fun HomeScreen(
     onOpenLostFound: () -> Unit,
     onOpenPoiList: () -> Unit,
     onOpenPoiDetail: (Int) -> Unit,
+    onOpenRoutes: () -> Unit,
+    onOpenRouteDetail: (routeId: Int) -> Unit,
 ) {
     val container = rememberAppContainer()
     val viewModel: HomeViewModel = viewModel(
@@ -111,6 +114,8 @@ fun HomeScreen(
                 onOpenLostFound = onOpenLostFound,
                 onOpenPoiList = onOpenPoiList,
                 onOpenPoiDetail = onOpenPoiDetail,
+                onOpenRoutes = onOpenRoutes,
+                onOpenRouteDetail = onOpenRouteDetail,
                 modifier = Modifier.padding(padding),
             )
         }
@@ -124,12 +129,11 @@ private fun HomeContentView(
     onOpenLostFound: () -> Unit,
     onOpenPoiList: () -> Unit,
     onOpenPoiDetail: (Int) -> Unit,
+    onOpenRoutes: () -> Unit,
+    onOpenRouteDetail: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val onRoutesUnavailable = {
-        Toast.makeText(context, "游玩攻略暂未开放", Toast.LENGTH_SHORT).show()
-    }
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -204,7 +208,7 @@ private fun HomeContentView(
                             LOST_FOUND_PATH -> onOpenLostFound()
                             CHAT_PATH -> onOpenChat()
                             POI_PATH, POI_LIST_PATH, POIS_PATH -> onOpenPoiList()
-                            ROUTES_PATH -> onRoutesUnavailable()
+                            ROUTES_PATH -> onOpenRoutes()
                             else -> Toast.makeText(
                                 context,
                                 "该入口暂未开放",
@@ -224,7 +228,10 @@ private fun HomeContentView(
         if (content.recommendedRoutes.isNotEmpty()) {
             item { SectionTitle("推荐路线") }
             items(content.recommendedRoutes) { route ->
-                RouteCard(route = route, onClick = onRoutesUnavailable)
+                RouteCard(
+                    route = route,
+                    onClick = { onOpenRouteDetail(route.id) },
+                )
             }
         }
 
@@ -422,7 +429,7 @@ private fun RouteCard(route: RouteBrief, onClick: () -> Unit) {
             )
         }
         val meta = buildList {
-            if (route.theme.isNotBlank()) add(route.theme)
+            if (route.theme.isNotBlank()) add(route.theme.themeDisplayName())
             if (route.estimatedMinutes > 0) add("约 ${route.estimatedMinutes} 分钟")
         }.joinToString(" · ")
         if (meta.isNotBlank()) {
