@@ -19,7 +19,6 @@ import com.example.scenicguide.data.repository.LostFoundRepository
 import com.example.scenicguide.data.repository.PoiRepository
 import com.example.scenicguide.data.repository.RouteRepository
 import com.example.scenicguide.voice.TtsPlayer
-import com.example.scenicguide.voice.VoiceApi
 import com.example.scenicguide.voice.VoiceClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +40,6 @@ class AppContainer(context: Context) {
     private val authApi: AuthApi = retrofit.create(AuthApi::class.java)
     private val homeApi: HomeApi = retrofit.create(HomeApi::class.java)
     private val chatApi: ChatApi = retrofit.create(ChatApi::class.java)
-    private val voiceApi: VoiceApi = retrofit.create(VoiceApi::class.java)
     private val lostFoundApi: LostFoundApi = retrofit.create(LostFoundApi::class.java)
     private val poiApi: PoiApi = retrofit.create(PoiApi::class.java)
     private val routeApi: RouteApi = retrofit.create(RouteApi::class.java)
@@ -59,7 +57,7 @@ class AppContainer(context: Context) {
     val poiRepository = PoiRepository(poiApi)
     val routeRepository = RouteRepository(routeApi)
 
-    val voiceClient = VoiceClient(okHttpClient, BuildConfig.BASE_URL, voiceApi)
+    val voiceClient = VoiceClient(okHttpClient, BuildConfig.BASE_URL)
     val ttsPlayer = TtsPlayer(context, voiceClient, context.cacheDir)
 
     suspend fun restoreSession() = sessionManager.restore()
