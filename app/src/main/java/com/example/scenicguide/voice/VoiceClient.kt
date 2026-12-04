@@ -2,8 +2,10 @@ package com.example.scenicguide.voice
 
 import android.util.Base64
 import android.util.Log
+import com.example.scenicguide.core.network.ApiEnvelope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -31,7 +33,6 @@ import java.util.concurrent.TimeUnit
 class VoiceClient(
     baseClient: OkHttpClient,
     baseUrl: String,
-    private val api: VoiceApi,
 ) {
     private val baseUrl = baseUrl.trimEnd('/')
 
@@ -40,29 +41,54 @@ class VoiceClient(
         .dispatcher(Dispatcher())
         .build()
 
+    /**
+     * ASR 专用客户端：whisper 本地识别一段音频可能需要 30~60 秒，
+     * 网络基座默认的 30s readTimeout 会导致真机录音识别超时失败。
+     * 这里单独把读取超时放大到 120s，只影响语音上传，不拖累登录/问答等请求。
+     */
+    private val asrClient: OkHttpClient = baseClient.newBuilder()
+        .readTimeout(120, TimeUnit.SECONDS)
+        .writeTimeout(120, TimeUnit.SECONDS)
+        .build()
+
     private val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
     }
 
-    suspend fun transcribe(audio: File): String {
+    suspend fun transcribe(audio: File): String = withContext(Dispatchers.IO) {
         if (!audio.isFile || audio.length() == 0L) {
             throw VoiceException("录音文件为空，请重新录制")
         }
-        val part = MultipartBody.Part.createFormData(
-            "audio",
-            audio.name,
-            audio.asRequestBody("audio/mp4".toMediaType()),
-        )
-        val envelope = api.transcribe(part)
-        if (envelope.code != 0) {
-            throw VoiceException(
-                envelope.message.ifBlank { "语音识别失败（code=${envelope.code}）" },
+        // 用 asrClient（readTimeout=120s）直接发 multipart，避免走网络基座 30s 超时
+        val requestBody = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart(
+                "audio",
+                audio.name,
+                audio.asRequestBody("audio/mp4".toMediaType()),
             )
+            .build()
+        val request = Request.Builder()
+            .url("$baseUrl/api/v1/asr-tts/asr")
+            .post(requestBody)
+            .build()
+        asrClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw VoiceException("语音识别上传失败（HTTP ${response.code}）")
+            }
+            val envelope = json.decodeFromString<ApiEnvelope<AsrData>>(
+                response.body?.string().orEmpty(),
+            )
+            if (envelope.code != 0) {
+                throw VoiceException(
+                    envelope.message.ifBlank { "语音识别失败（code=${envelope.code}）" },
+                )
+            }
+            val text = envelope.data?.text?.trim().orEmpty()
+            if (text.isEmpty()) throw VoiceException("没有识别到内容，请再说一次")
+            text
         }
-        val text = envelope.data?.text?.trim().orEmpty()
-        if (text.isEmpty()) throw VoiceException("没有识别到内容，请再说一次")
-        return text
     }
 
     /**
